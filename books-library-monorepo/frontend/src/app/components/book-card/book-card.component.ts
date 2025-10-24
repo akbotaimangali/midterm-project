@@ -14,8 +14,8 @@ import { BooksService } from '../../services/books.service';
       <p class="author">{{ book.author_name?.join(', ') }}</p>
 
       <div class="buttons">
-        <button class="button primary" (click)="addFavorite()"> Add to Favorites</button>
-        <button class="button delete" (click)="deleteFavorite()"> Delete</button>
+        <button class="button primary" (click)="addFavorite()">Add to Favorites</button>
+        <button class="button delete" (click)="deleteFavorite()">Delete</button>
       </div>
     </div>
   `,
@@ -77,19 +77,11 @@ export class BookCardComponent {
   constructor(public booksService: BooksService) {}
 
   addFavorite() {
-    this.booksService.addToFavorites(this.book).subscribe({
-      next: () => alert('✅ Added to Favorites!'),
-      error: err => console.error(' Error adding favorite:', err)
-    });
+    this.booksService.addToFavorites(this.book);
   }
 
   deleteFavorite() {
-    const id = prompt('Enter favorite ID to delete:');
-    if (id) {
-      this.booksService.deleteFavorite(+id).subscribe({
-        next: () => alert(' Deleted from Favorites!'),
-        error: err => console.error(' Error deleting favorite:', err)
-      });
-    }
+    const key = this.book.key;
+    this.booksService.deleteFavorite(key);
   }
 }

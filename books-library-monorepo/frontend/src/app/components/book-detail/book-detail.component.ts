@@ -1,4 +1,3 @@
-
 import { Component } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { CommonModule } from '@angular/common';
@@ -12,7 +11,7 @@ import { BooksService } from '../../services/books.service';
     <div class="container">
       <button class="back" (click)="goBack()">← Back</button>
 
-      <div class="card">
+      <div class="card" *ngIf="book">
         <img
           class="cover"
           [src]="coverUrl"
@@ -21,27 +20,31 @@ import { BooksService } from '../../services/books.service';
 
         <div class="info">
           <h1>{{ book?.title }}</h1>
+
           <p class="author" *ngIf="book?.author_name?.length">
             <strong>Author:</strong> {{ book?.author_name.join(', ') }}
           </p>
+
           <p *ngIf="book?.first_publish_year">
             <strong>First published:</strong> {{ book?.first_publish_year }}
           </p>
 
-          <p class="desc">
-            {{ book?.subject?.length ? 'Subjects: ' + book.subject.join(', ') : 'No detailed description available.' }}
-          </p>
+          <div class="desc">
+            <strong>Description:</strong>
+            <p *ngIf="description; else noDesc">{{ description }}</p>
+            <ng-template #noDesc>
+              <p class="muted">No detailed description available.</p>
+            </ng-template>
+          </div>
 
           <button class="fav-btn" (click)="addToFavorites()"> Add to Favorites</button>
-          <p *ngIf="added" class="success"> Book added to favorites!</p>
+          <p *ngIf="added" class="success">Book added to favorites!</p>
         </div>
       </div>
     </div>
   `,
   styles: [`
-    .container {
-      padding: 2rem;
-    }
+    .container { padding: 2rem; }
     .back {
       background: #d2b48c;
       border: none;
@@ -52,9 +55,7 @@ import { BooksService } from '../../services/books.service';
       margin-bottom: 1rem;
       transition: 0.2s ease;
     }
-    .back:hover {
-      background: #b8916f;
-    }
+    .back:hover { background: #b8916f; }
     .card {
       display: flex;
       align-items: flex-start;
@@ -76,17 +77,9 @@ import { BooksService } from '../../services/books.service';
       font-size: 1.8rem;
       color: #4a3218;
     }
-    .info p {
-      margin: 6px 0;
-      color: #5a4631;
-      line-height: 1.4;
-    }
-    .author {
-      font-style: italic;
-    }
-    .desc {
-      margin-top: 1rem;
-    }
+    .author { font-style: italic; }
+    .desc { margin-top: 1rem; line-height: 1.5; color: #4b3b2b; }
+    .muted { color: #7a6a58; }
     .fav-btn {
       margin-top: 1rem;
       background: #c48a5b;
@@ -97,9 +90,7 @@ import { BooksService } from '../../services/books.service';
       cursor: pointer;
       transition: 0.2s ease;
     }
-    .fav-btn:hover {
-      background: #b1744b;
-    }
+    .fav-btn:hover { background: #b1744b; }
     .success {
       margin-top: 10px;
       color: #2d6a4f;
@@ -110,6 +101,7 @@ import { BooksService } from '../../services/books.service';
 export class BookDetailComponent {
   book: any;
   coverUrl = 'https://placehold.co/400x600?text=No+Cover';
+  description = '';
   added = false;
 
   constructor(
@@ -126,6 +118,8 @@ export class BookDetailComponent {
       if (stateBook) {
         this.book = stateBook;
         this.coverUrl = this.booksService.coverUrl(this.book.cover_i, 'L');
+        console.log('Book key:', this.book.key);
+        this.loadDescription(this.book.key);
       } else {
         this.book = { title: 'Unknown book', key: id };
       }
@@ -137,12 +131,25 @@ export class BookDetailComponent {
   }
 
   addToFavorites() {
-    this.booksService.addToFavorites(this.book).subscribe({
-      next: () => {
-        this.added = true;
+    this.booksService.addToFavorites(this.book);
+    this.added = true;
+  }
+
+  loadDescription(key: string) {
+    if (!key) return;
+    // Проверяем формат ключа
+    const cleanKey = key.includes('/works/') ? key : `/works/${key}`;
+
+    console.log('Fetching description for:', cleanKey);
+
+    this.booksService.getBookDescription(cleanKey).subscribe({
+      next: (desc) => {
+        console.log('Description:', desc);
+        this.description = desc || 'No description available.';
       },
-      error: err => {
-        console.error('Error adding favorite:', err);
+      error: (err) => {
+        console.error(' Failed to load description:', err);
+        this.description = 'No description available.';
       }
     });
   }

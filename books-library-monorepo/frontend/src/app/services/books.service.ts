@@ -5,7 +5,7 @@ import { SearchResponse } from '../models/book';
 
 @Injectable({ providedIn: 'root' })
 export class BooksService {
-  private readonly API = 'http://127.0.0.1:8000/api'; // Django backend
+  private readonly OPENLIB_API = 'https://openlibrary.org'; 
 
   constructor(private http: HttpClient) {}
 
@@ -16,7 +16,7 @@ export class BooksService {
     }
 
     return this.http
-      .get<SearchResponse>(`${this.API}/search?q=${encodeURIComponent(q)}`)
+      .get<SearchResponse>(`${this.OPENLIB_API}/search.json?q=${encodeURIComponent(q)}`)
       .pipe(
         map(res => (res && Array.isArray(res.docs) ? res : { numFound: 0, docs: [] })),
         catchError(() => of({ numFound: 0, docs: [], error: true }))
@@ -24,29 +24,46 @@ export class BooksService {
   }
 
   
-  addToFavorites(book: any): Observable<any> {
-    const body = {
-      work_id: book.key?.split('/').pop(),
-      title: book.title,
-      authors: (book.author_name || []).join(', '),
-      cover_url: book.cover_i
-        ? `https://covers.openlibrary.org/b/id/${book.cover_i}-M.jpg`
-        : 'https://placehold.co/400x600?text=No+Cover'
-    };
-    return this.http.post(`${this.API}/favorites/`, body);
+  getBookDescription(workKey: string): Observable<string> {
+    
+    const cleanKey = workKey.replace('/works/', '');
+
+    return this.http.get<any>(`${this.OPENLIB_API}/works/${cleanKey}.json`).pipe(
+      map(res => {
+        if (res.description) {
+          
+          return typeof res.description === 'string'
+            ? res.description
+            : res.description.value;
+        }
+        return 'No description available.';
+      }),
+      catchError(() => of('No description available.'))
+    );
+  }
+
+
+  addToFavorites(book: any): void {
+    const favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
+    favorites.push(book);
+    localStorage.setItem('favorites', JSON.stringify(favorites));
+    alert('✅ Added to Favorites!');
   }
 
   
-  getFavorites(): Observable<any[]> {
-    return this.http.get<any[]>(`${this.API}/favorites/`);
+  getFavorites(): any[] {
+    return JSON.parse(localStorage.getItem('favorites') || '[]');
   }
 
   
-  deleteFavorite(id: number): Observable<any> {
-    return this.http.delete(`${this.API}/favorites/${id}/`);
+  deleteFavorite(key: string): void {
+    let favorites = JSON.parse(localStorage.getItem('favorites') || '[]');
+    favorites = favorites.filter((b: any) => b.key !== key);
+    localStorage.setItem('favorites', JSON.stringify(favorites));
+    alert('🗑️ Deleted from Favorites!');
   }
 
-  
+
   coverUrl(cover_i?: number, size: 'S' | 'M' | 'L' = 'M'): string {
     return cover_i
       ? `https://covers.openlibrary.org/b/id/${cover_i}-${size}.jpg`
